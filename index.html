@@ -97,23 +97,23 @@
   <div class="sigs">
     <figure class="sig" data-cls="BUY">
       <div class="pic"><img src="buy.jpg" alt="BUY sign"><svg viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><circle cx="60" cy="44" r="18"/><path d="M28 118c2-26 14-38 32-38s30 12 32 38"/><rect x="8" y="22" width="18" height="30" rx="8" fill="currentColor" opacity=".25"/><rect x="94" y="22" width="18" height="30" rx="8" fill="currentColor" opacity=".25"/><path d="M17 52l9 32M103 52l-9 32"/></g></svg></div>
-      <figcaption><b>BUY</b> <span class="tr">Alış</span><br>Both hands up, palms facing <b>you</b>. The camera sees the backs of your hands.</figcaption>
+      <figcaption><b>BUY</b><br>Both hands up, palms facing <b>you</b>. The camera sees the backs of your hands.</figcaption>
     </figure>
     <figure class="sig" data-cls="SELL">
       <div class="pic"><img src="sell.jpg" alt="SELL sign"><svg viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><circle cx="60" cy="44" r="18"/><path d="M28 118c2-26 14-38 32-38s30 12 32 38"/><rect x="8" y="22" width="18" height="30" rx="8"/><rect x="94" y="22" width="18" height="30" rx="8"/><path d="M13 40h8M99 40h8M17 52l9 32M103 52l-9 32"/></g></svg></div>
-      <figcaption><b>SELL</b> <span class="tr">Satış</span><br>Both hands up, palms facing <b>the camera</b>.</figcaption>
+      <figcaption><b>SELL</b><br>Both hands up, palms facing <b>the camera</b>.</figcaption>
     </figure>
     <figure class="sig" data-cls="QTY_1">
       <div class="pic"><img src="qty1.jpg" alt="1 lot sign"><svg viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><circle cx="60" cy="44" r="18"/><path d="M28 118c2-26 14-38 32-38s30 12 32 38"/><path d="M60 63V70"/><path d="M60 70l14 6 4 30" /><circle cx="60" cy="63" r="2.5" fill="currentColor"/></g></svg></div>
-      <figcaption><b>1 lot</b> <span class="tr">1 lot</span><br>One finger up, fingertip on your <b>chin</b>.</figcaption>
+      <figcaption><b>1 lot</b><br>One finger up, fingertip on your <b>chin</b>.</figcaption>
     </figure>
     <figure class="sig" data-cls="QTY_10">
       <div class="pic"><img src="qty10.jpg" alt="10 lots sign"><svg viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><circle cx="60" cy="44" r="18"/><path d="M28 118c2-26 14-38 32-38s30 12 32 38"/><path d="M60 34V14"/><path d="M60 14v-2"/><path d="M60 34l16 10 6 50"/><circle cx="60" cy="33" r="2.5" fill="currentColor"/></g></svg></div>
-      <figcaption><b>10 lots</b> <span class="tr">10 lot</span><br>One finger up, fingertip on the <b>middle of your forehead</b>.</figcaption>
+      <figcaption><b>10 lots</b><br>One finger up, fingertip on the <b>middle of your forehead</b>.</figcaption>
     </figure>
     <figure class="sig" data-cls="NO_SIGNAL">
       <div class="pic"><img src="nosignal.jpg" alt="No signal sign"><svg viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><circle cx="60" cy="44" r="18"/><path d="M28 118c2-26 14-38 32-38s30 12 32 38"/><path d="M42 84l-8 34M78 84l8 34"/></g></svg></div>
-      <figcaption><b>No signal</b> <span class="tr">İşaret yok</span><br>Hands down or resting, away from your chin.</figcaption>
+      <figcaption><b>No signal</b><br>Hands down or resting, away from your chin.</figcaption>
     </figure>
   </div>
   <p class="muted">Rules from the Chicago exchange floor (CME). Borsa Istanbul's floor (1986–1994) used boards and red and green slips instead of hand signals.</p>
@@ -135,7 +135,7 @@
 // Paste the Teachable Machine shareable link here (must end with "/").
 const MODEL_URL = "https://teachablemachine.withgoogle.com/models/29fHsaFTP/";
 
-const NAMES = { BUY: "BUY (Alış)", SELL: "SELL (Satış)", QTY_1: "1 lot", QTY_10: "10 lots", NO_SIGNAL: "No signal" };
+const NAMES = { BUY: "BUY", SELL: "SELL", QTY_1: "1 lot", QTY_10: "10 lots", NO_SIGNAL: "No signal" };
 const STABLE_MS = 1000, MIN_PROB = 0.85;
 
 let model, labels = [], webcam = null, running = false;
