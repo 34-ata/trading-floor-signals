@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trading Floor Hand Signals</title>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8/dist/teachablemachine-image.min.js"></script>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 900px; margin: 0 auto; padding: 16px; color: #222; }
+  h1 { font-size: 1.4rem; margin-bottom: 4px; }
+  .sub { color: #666; margin-top: 0; }
+  .row { display: flex; gap: 20px; flex-wrap: wrap; }
+  .col { flex: 1 1 320px; }
+  #cam canvas, #preview { width: 100%; max-width: 400px; border-radius: 8px; background: #eee; }
+  button { padding: 8px 14px; margin: 4px 4px 4px 0; cursor: pointer; }
+  .bar { margin: 6px 0; }
+  .bar span { display: inline-block; width: 120px; }
+  .bar .track { display: inline-block; width: 60%; height: 14px; background: #eee; vertical-align: middle; border-radius: 7px; overflow: hidden; }
+  .bar .fill { height: 100%; background: #2a7; }
+  #top { font-size: 1.6rem; font-weight: 600; margin: 8px 0; }
+  #order { font-size: 1.2rem; padding: 8px; background: #f4f4f4; border-radius: 6px; }
+  #log { font-family: monospace; font-size: 0.9rem; max-height: 160px; overflow: auto; }
+  table { border-collapse: collapse; margin-top: 8px; }
+  td, th { border: 1px solid #ccc; padding: 4px 8px; text-align: center; }
+  .guide li { margin-bottom: 4px; }
+  .muted { color: #777; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<h1>Reading the Trading Floor</h1>
+<p class="sub">An AI model that recognizes exchange hand signals (open outcry). No login needed.</p>
+
+<div class="row">
+  <div class="col">
+    <button id="startCam">Start camera</button>
+    <button id="stopCam" disabled>Stop camera</button>
+    <label><button id="fileBtn" type="button">Test a photo</button>
+      <input id="fileInput" type="file" accept="image/*" hidden></label>
+    <div id="cam"></div>
+    <img id="preview" alt="" hidden>
+    <p class="muted">Works best seated, about an arm's length from the camera, with light from the front. Keep your head and both raised hands in the frame.</p>
+  </div>
+  <div class="col">
+    <div id="status">Loading model...</div>
+    <div id="top"></div>
+    <div id="bars"></div>
+    <h3>Order being built</h3>
+    <div id="order">Show BUY or SELL, then a quantity.</div>
+    <div id="log"></div>
+  </div>
+</div>
+
+<h3>How to make the signals</h3>
+<ul class="guide">
+  <li><b>BUY:</b> both hands up, palms facing you.</li>
+  <li><b>SELL:</b> both hands up, palms facing the camera.</li>
+  <li><b>1 lot:</b> one finger up, fingertip touching your chin.</li>
+  <li><b>10 lots:</b> one finger straight up, fingertip in the middle of your forehead.</li>
+  <li><b>No signal:</b> hands down or resting, away from your chin.</li>
+</ul>
+<p class="muted">Rules from the Chicago exchange floor (CME). Borsa Istanbul's floor (1986–1994) used boards and red and green slips instead of hand signals.</p>
+
+<details>
+  <summary>Test mode (measure accuracy with your own photos)</summary>
+  <p>Pick the true class, then select all test photos of that class. Repeat for each class.</p>
+  <select id="testClass"></select>
+  <input id="testFiles" type="file" accept="image/*" multiple>
+  <div id="testResult"></div>
+</details>
+
+<script>
+// Paste the Teachable Machine shareable link here (must end with "/").
+const MODEL_URL = "https://teachablemachine.withgoogle.com/models/29fHsaFTP/";
+
+const NAMES = { BUY: "BUY (Alış)", SELL: "SELL (Satış)", QTY_1: "1 lot", QTY_10: "10 lots", NO_SIGNAL: "No signal" };
+const STABLE_MS = 1000, MIN_PROB = 0.85;
+
+let model, labels = [], webcam = null, running = false;
+let current = null, since = 0, lastFired = null;
+let order = { side: null, qty: null };
+const confusion = {};
+
+const $ = id => document.getElementById(id);
+// TM labels may be "Buy", "Qty_1", "No Signal"; compare them in one form.
+const key = c => String(c).trim().toUpperCase().replace(/\s+/g, "_");
+const nice = c => NAMES[key(c)] || c;
+
+async function init() {
+  try {
+    model = await tmImage.load(MODEL_URL + "model.json", MODEL_URL + "metadata.json");
+    labels = model.getClassLabels();
+    $("status").textContent = "Model ready. Start the camera or test a photo.";
+    $("bars").innerHTML = labels.map(l =>
+      `<div class="bar"><span>${nice(l)}</span><div class="track"><div class="fill" id="f_${key(l)}" style="width:0%"></div></div> <b id="p_${key(l)}">0%</b></div>`).join("");
+    $("testClass").innerHTML = labels.map(l => `<option value="${l}">${nice(l)}</option>`).join("");
+  } catch (e) {
+    $("status").textContent = "Model could not be loaded. Check MODEL_URL.";
+    console.error(e);
+  }
+}
+
+function show(preds) {
+  preds.forEach(p => {
+    const pct = Math.round(p.probability * 100);
+    const f = $("f_" + key(p.className)), t = $("p_" + key(p.className));
+    if (f) f.style.width = pct + "%";
+    if (t) t.textContent = pct + "%";
+  });
+  const best = preds.reduce((a, b) => (b.probability > a.probability ? b : a));
+  $("top").textContent = nice(best.className) + " " + Math.round(best.probability * 100) + "%";
+  return best;
+}
+
+function track(best) {
+  const now = performance.now();
+  const cls = best.probability >= MIN_PROB ? key(best.className) : null;
+  if (cls !== current) { current = cls; since = now; return; }
+  if (!cls || cls === lastFired || now - since < STABLE_MS) return;
+  lastFired = cls;
+  if (cls === "NO_SIGNAL") { lastFired = null; return; }
+  if (cls === "BUY" || cls === "SELL") order.side = cls;
+  if (cls === "QTY_1") order.qty = 1;
+  if (cls === "QTY_10") order.qty = 10;
+  renderOrder();
+}
+
+function renderOrder() {
+  const s = order.side ? nice(order.side) : "?";
+  const q = order.qty ? order.qty + (order.qty === 1 ? " lot" : " lots") : "?";
+  $("order").textContent = `Side: ${s}   Quantity: ${q}`;
+  if (order.side && order.qty) {
+    const t = new Date().toLocaleTimeString();
+    $("log").innerHTML = `${t}  ${order.side} ${order.qty} lot(s)<br>` + $("log").innerHTML;
+    order = { side: null, qty: null };
+  }
+}
+
+async function loop() {
+  if (!running) return;
+  webcam.update();
+  track(show(await model.predict(webcam.canvas)));
+  requestAnimationFrame(loop);
+}
+
+$("startCam").onclick = async () => {
+  if (!model) return;
+  try {
+    webcam = new tmImage.Webcam(400, 400, true);
+    await webcam.setup();
+    await webcam.play();
+    $("cam").innerHTML = "";
+    $("cam").appendChild(webcam.canvas);
+    $("preview").hidden = true;
+    running = true;
+    $("startCam").disabled = true; $("stopCam").disabled = false;
+    loop();
+  } catch (e) {
+    $("status").textContent = "Camera not available. Allow camera access or test a photo instead.";
+  }
+};
+
+$("stopCam").onclick = () => {
+  running = false;
+  if (webcam) webcam.stop();
+  $("startCam").disabled = false; $("stopCam").disabled = true;
+};
+
+function loadImage(file) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => res(img);
+    img.onerror = rej;
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+$("fileBtn").onclick = () => $("fileInput").click();
+$("fileInput").onchange = async e => {
+  const file = e.target.files[0];
+  if (!file || !model) return;
+  const img = await loadImage(file);
+  $("preview").src = img.src; $("preview").hidden = false;
+  show(await model.predict(img));
+};
+
+$("testFiles").onchange = async e => {
+  if (!model) return;
+  const truth = $("testClass").value;
+  confusion[truth] = confusion[truth] || {};
+  for (const file of e.target.files) {
+    const img = await loadImage(file);
+    const preds = await model.predict(img);
+    const best = preds.reduce((a, b) => (b.probability > a.probability ? b : a)).className;
+    confusion[truth][best] = (confusion[truth][best] || 0) + 1;
+  }
+  e.target.value = "";
+  renderConfusion();
+};
+
+function renderConfusion() {
+  let total = 0, correct = 0;
+  let html = "<table><tr><th>True \\ Predicted</th>" + labels.map(l => `<th>${nice(l)}</th>`).join("") + "</tr>";
+  labels.forEach(t => {
+    if (!confusion[t]) return;
+    html += `<tr><th>${nice(t)}</th>` + labels.map(p => {
+      const n = confusion[t][p] || 0;
+      total += n; if (t === p) correct += n;
+      return `<td>${n}</td>`;
+    }).join("") + "</tr>";
+  });
+  html += "</table>";
+  const acc = total ? (100 * correct / total).toFixed(1) : "0";
+  $("testResult").innerHTML = `<p>Correct: ${correct} / ${total} (${acc}%)</p>` + html;
+}
+
+init();
+</script>
+</body>
+</html>
